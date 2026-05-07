@@ -13,14 +13,37 @@ templates = Jinja2Templates(directory="templates")
 
 @app.get("/", response_class=HTMLResponse)
 async def read_item(request: Request):
-    return templates.TemplateResponse(request,"index.html", {"request": request, "result": None, "error": None})
+    dog_image_url = ""
+    dog_fact = ""
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get("https://dog.ceo/api/breeds/image/random")
+            if resp.status_code == 200:
+                dog_image_url = resp.json().get("message", "")
+            
+            fact_resp = await client.get("https://dogapi.dog/api/v2/facts")
+            if fact_resp.status_code == 200:
+                fact_data = fact_resp.json().get("data", [])
+                if fact_data:
+                    dog_fact = fact_data[0].get("attributes", {}).get("body", "")
+    except Exception as e:
+        print(f"Error fetching dog data: {e}")
+        
+    return templates.TemplateResponse(request, "index.html", {
+        "request": request, 
+        "result": None, 
+        "error": None,
+        "image_url": dog_image_url,
+        "dog_fact": dog_fact
+    })
 
 @app.post("/", response_class=HTMLResponse)
 async def test_api(
     request: Request,
     endpoint: str = Form(...),
     api_key: str = Form(...),
-    image_url: str = Form(...)
+    image_url: str = Form(...),
+    dog_fact: str = Form(None)
 ):
     result = None
     error = None
@@ -50,12 +73,13 @@ async def test_api(
         except Exception as e:
             error = f"Error: {str(e)}"
 
-    return templates.TemplateResponse("index.html", {
+    return templates.TemplateResponse(request, "index.html", {
         "request": request,
         "result": result,
         "error": error,
         "endpoint": endpoint,
-        "image_url": image_url
+        "image_url": image_url,
+        "dog_fact": dog_fact
     })
 
 if __name__ == "__main__":
